@@ -39,7 +39,7 @@ namespace Platformer.Survival
                 thorns.transform.localScale = new Vector3(1f, 1.05f, 1f);
                 for (float bx = -length / 2f + 0.3f; bx < length / 2f; bx += Random.Range(0.8f, 1.3f))
                 {
-                    var b = RunnerArt.PlaceProp(go.transform, "bush_3", bx, 0f, back: false, Random.Range(0.6f, 0.8f));
+                    var b = RunnerArt.PlaceProp(go.transform, "moss_bush_0", bx, 0f, back: false, Random.Range(0.6f, 0.8f));
                     if (b != null) { b.transform.localPosition = new Vector3(bx, -0.05f, 0f); b.GetComponent<SpriteRenderer>().sortingOrder = 1; }
                 }
                 var bcol = go.AddComponent<BoxCollider2D>();

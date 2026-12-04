@@ -557,7 +557,7 @@ namespace Platformer.Survival
             if (UseArt)
             {
                 if (Random.value > 0.5f) return;
-                var tree = RunnerArt.PlaceProp(entityParent, Random.value < 0.5f ? "burnt_0" : "deadtree_1", xStart + Random.Range(0.5f, step - 0.5f), lakeSurface - 0.6f, back: true, Random.Range(0.9f, 1.2f), new Color(0.7f, 0.6f, 0.75f));
+                var tree = RunnerArt.PlaceProp(entityParent, Random.value < 0.5f ? "ember_burnt_0" : "moss_deadtree_1", xStart + Random.Range(0.5f, step - 0.5f), lakeSurface - 0.6f, back: true, Random.Range(0.9f, 1.2f), new Color(0.7f, 0.6f, 0.75f));
                 if (tree != null) scenery.Add(tree);
                 return;
             }
@@ -818,7 +818,7 @@ namespace Platformer.Survival
             {
                 for (float cx = xStart + 0.5f; cx < end; cx += 0.95f)
                 {
-                    var c = RunnerArt.PlaceProp(entityParent, "crenel", cx, topY - 0.04f, back: false, 1f, new Color(0.9f, 0.86f, 0.86f));
+                    var c = RunnerArt.PlaceProp(entityParent, Random.value < 0.5f ? "castle_crenel_0" : "castle_crenel_1", cx, topY - 0.04f, back: false, 1f, new Color(0.9f, 0.86f, 0.86f));
                     if (c != null) { c.GetComponent<SpriteRenderer>().flipX = false; scenery.Add(c); }
                 }
             }
@@ -830,7 +830,7 @@ namespace Platformer.Survival
                 x += Random.Range(spaceMin, spaceMax) * 0.7f;
                 if (x > end) break;
                 string name = near[Random.Range(0, near.Length)];
-                if (genZone.Kind == ZoneKind.Infested && name.StartsWith("grave") && x - lastGraveX >= GraveSpacing)
+                if (genZone.Kind == ZoneKind.Infested && name.Contains("grave") && x - lastGraveX >= GraveSpacing)
                 {
                     graves.Add(new GraveTrigger { x = x, y = topY });
                     lastGraveX = x;

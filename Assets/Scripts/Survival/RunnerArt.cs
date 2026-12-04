@@ -21,8 +21,10 @@ namespace Platformer.Survival
     public static class RunnerArt
     {
         public const float Ppu = 1024f / 6f;
-        /// <summary>Height of the grass strip, and where its surface line sits (from the bottom).</summary>
-        const float TopHeight = 224f / Ppu, TopPivot = (224f - 96f) / 224f;
+        /// <summary>Height of the ground strip, and where its surface line sits (from the bottom).</summary>
+        const float TopHeight = 128f / Ppu, TopPivot = (128f - 46f) / 128f;
+        /// <summary>Width of a rounded end of the ground strip (its painted part).</summary>
+        const float CornerWidth = 76f / Ppu;
         const float UnderHeight = 640f / Ppu, UnderWidth = 1024f / Ppu;
         const float WallTile = 512f / Ppu;
 
@@ -148,13 +150,13 @@ namespace Platformer.Survival
             var top = Child(art, "Top", Get($"top_{k}", new Vector2(0.5f, TopPivot)), Vector3.zero, OrderTop);
             top.drawMode = SpriteDrawMode.Tiled;
             top.tileMode = SpriteTileMode.Continuous;
-            top.size = new Vector2(Mathf.Max(0.3f, width - 0.7f), TopHeight);
+            top.size = new Vector2(Mathf.Max(0.3f, width - 2f * CornerWidth + 0.06f), TopHeight);
 
             var corner = Get($"corner_{k}", new Vector2(0f, TopPivot));
             if (width > 1.2f)
             {
-                Child(art, "EndR", corner, new Vector3(width / 2f - 0.4f, 0f, 0f), OrderTop);
-                Child(art, "EndL", corner, new Vector3(-width / 2f + 0.4f, 0f, 0f), OrderTop).flipX = true;
+                Child(art, "EndR", corner, new Vector3(width / 2f - CornerWidth, 0f, 0f), OrderTop);
+                Child(art, "EndL", corner, new Vector3(-width / 2f + CornerWidth, 0f, 0f), OrderTop).flipX = true;
             }
             else top.size = new Vector2(width, TopHeight);
         }
@@ -163,9 +165,12 @@ namespace Platformer.Survival
         public static void DressSlab(GameObject box, float width, ArtStyle style, Color? tint = null)
         {
             var art = ArtRoot(box);
-            var slab = Child(art, "Slab", Get($"slab_{Key(style)}", new Vector2(0.5f, 1f - 34f / 128f), new Vector4(70f, 0f, 70f, 0f)), Vector3.zero, OrderTop);
+            string name = $"slab_{Key(style)}";
+            // where each slab's walking surface is, from its top edge, and its height (px)
+            var (surface, height) = name == "slab_ember" ? (12f, 128f) : (38f, 154f);
+            var slab = Child(art, "Slab", Get(name, new Vector2(0.5f, 1f - surface / height), new Vector4(70f, 0f, 70f, 0f)), Vector3.zero, OrderTop);
             slab.drawMode = SpriteDrawMode.Sliced;
-            slab.size = new Vector2(width + 0.15f, 128f / Ppu);
+            slab.size = new Vector2(width + 0.15f, height / Ppu);
             if (tint.HasValue) slab.color = tint.Value;
         }
 
@@ -190,9 +195,9 @@ namespace Platformer.Survival
         {
             var art = ArtRoot(box, 0.2f);
             art.localPosition = new Vector3(0f, surfaceOnTop ? 0.5f : -0.5f, 0.2f);
-            var surf = Child(art, "Surface", Get("toxic", new Vector2(0.5f, 1f - 18f / 96f)), Vector3.zero, surfaceOnTop ? 1 : 2);
+            var surf = Child(art, "Surface", Get("toxic", new Vector2(0.5f, 1f - 25f / 105f)), Vector3.zero, surfaceOnTop ? 1 : 2);
             surf.drawMode = SpriteDrawMode.Tiled;
-            surf.size = new Vector2(width, 96f / Ppu);
+            surf.size = new Vector2(width, 105f / Ppu);
             if (!surfaceOnTop) surf.flipY = true;
             if (depth > 0.6f)
             {
@@ -209,7 +214,7 @@ namespace Platformer.Survival
             art.localPosition = Vector3.zero;
             var sr = Child(art, "Chain", Get("chain", new Vector2(0.5f, 0.5f)), Vector3.zero, 2);
             sr.drawMode = SpriteDrawMode.Tiled;
-            sr.size = new Vector2(width, 40f / Ppu);
+            sr.size = new Vector2(width, 75f / Ppu);
         }
 
         /// <summary>A stone wall surface (the tower behind the climb, the shaft, its side walls).</summary>
@@ -230,34 +235,43 @@ namespace Platformer.Survival
         /// <summary>A painted prop standing at (x, groundY), possibly mirrored, with a depth haze.</summary>
         public static GameObject PlaceProp(Transform parent, string name, float x, float groundY, bool back, float scale = 1f, Color? tint = null)
         {
-            var sprite = Prop(name);
+            // a prop drawn as several frames (prop_<name>_0, _1, ...) plays them in a loop
+            Sprite[] frames = null;
+            if (Prop(name) == null)
+            {
+                var list = new List<Sprite>();
+                for (Sprite f; (f = Prop($"{name}_{list.Count}")) != null; ) list.Add(f);
+                if (list.Count > 0) frames = list.ToArray();
+            }
+            var sprite = frames != null ? frames[0] : Prop(name);
             if (sprite == null) return null;
             var sr = Child(parent, "Prop_" + name, sprite, new Vector3(x, groundY, back ? ZBackProp : ZNearProp), back ? OrderBackProp : OrderNearProp);
             sr.transform.localScale = Vector3.one * scale;
-            sr.flipX = Random.value < 0.5f && !name.StartsWith("banner");
+            sr.flipX = Random.value < 0.5f && !name.Contains("banner");
             sr.color = tint ?? Color.white;
+            if (frames != null && frames.Length > 1) Flipbook.Attach(sr, frames, Random.Range(7f, 9f));
             return sr.gameObject;
         }
 
-        /// <summary>Props that stand behind the walkway (trees, ruins, banners) and on it (bushes, rocks, lanterns), per style.</summary>
+        /// <summary>Props that stand behind the walkway (trees, ruins, fences) and on it (bushes, tufts, rocks, graves, fire), per style.</summary>
         public static string[] BackProps(ArtStyle s, bool castle) => castle
-            ? new[] { "banner_0", "banner_0", "banner_1", "maple_2_0", "pine_0" }
+            ? new[] { "castle_maple_0_1", "castle_maple_1_0", "castle_pine_0" }
             : s switch
             {
-                ArtStyle.Moss => new[] { "deadtree_0", "deadtree_1", "pine_1", "ironfence", "banner_1", "deadtree_0" },
-                ArtStyle.Ember => new[] { "burnt_0", "burnt_1", "ruin_1", "burnt_0" },
-                ArtStyle.Stone => new[] { "banner_0", "maple_1_0", "pine_0", "ruin_0" },
-                _ => new[] { "maple_0_0", "maple_0_1", "maple_1_0", "maple_1_1", "maple_2_0", "maple_3_0", "maple_3_1", "pine_0", "pine_1", "ruin_0", "ruin_1", "banner_0" },
+                ArtStyle.Moss => new[] { "moss_deadtree_0", "moss_deadtree_1", "moss_deadtree_2", "moss_deadtree_3", "moss_ironfence", "moss_pine_0", "moss_rock_0" },
+                ArtStyle.Ember => new[] { "ember_burnt_0", "ember_burnt_1", "ember_burnt_2", "ember_burnt_3", "ember_rock_0", "ember_ruin_0", "ember_ruin_1", "ember_ruin_2" },
+                ArtStyle.Stone => new[] { "stone_maple_0_0", "stone_maple_0_1", "stone_maple_1_0", "stone_maple_1_1", "stone_pine_0", "stone_pine_1", "stone_rock_0", "stone_ruin_0", "stone_ruin_1", "stone_ruin_2" },
+                _ => new[] { "grass_maple_0_0", "grass_maple_0_1", "grass_maple_1_0", "grass_maple_1_1", "grass_maple_2_0", "grass_maple_2_1", "grass_pine_0", "grass_pine_1", "grass_rock_0", "grass_ruin_0", "grass_ruin_1", "grass_ruin_2" },
             };
 
         public static string[] NearProps(ArtStyle s, bool castle) => castle
-            ? new[] { "brazier", "crate_0", "crate_1", "lantern_0" }
+            ? new[] { "castle_rock_2" }
             : s switch
             {
-                ArtStyle.Moss => new[] { "grave_0", "grave_1", "grave_2", "bush_3", "rock_0", "lantern_1", "grave_0" },
-                ArtStyle.Ember => new[] { "rock_0", "rock_1", "rock_2", "brazier", "crate_1" },
-                ArtStyle.Stone => new[] { "crate_0", "crate_1", "lantern_0", "rock_1", "fence" },
-                _ => new[] { "bush_0", "bush_1", "bush_2", "rock_0", "rock_1", "lantern_0", "fence", "stump", "crate_0" },
+                ArtStyle.Moss => new[] { "moss_bush_0", "moss_grass_0_1", "moss_grass_0_2", "moss_grass_0_3", "moss_grass_1_0", "moss_grass_1_1", "moss_grass_1_2", "moss_grave_0", "moss_grave_1", "moss_grave_2", "moss_rock_1", "moss_rock_2", "moss_ruin_1", "moss_ruin_2" },
+                ArtStyle.Ember => new[] { "ember_fire", "ember_rock_1", "ember_rock_2" },
+                ArtStyle.Stone => new[] { "stone_bush_1", "stone_rock_1", "stone_rock_2" },
+                _ => new[] { "grass_bush_0", "grass_bush_1", "grass_bush_2", "grass_grass_0_1", "grass_grass_0_2", "grass_grass_0_3", "grass_grass_1_0", "grass_grass_1_1", "grass_grass_1_2", "grass_rock_1", "grass_rock_2" },
             };
     }
 
